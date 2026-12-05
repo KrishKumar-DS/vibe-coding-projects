@@ -40,6 +40,11 @@ function shiftDate(date, days) {
 const yesterday = () => shiftDate(today(), -1);
 const isCompleted = s => !!s && s.d === true && +s.r > 0;
 
+// A completed set needs at least one repetition. Fractional repetitions are
+// rounded up to the nearest whole number so boot, restore, and Finish never
+// diverge on how a fractional rep is handled.
+const normReps = r => Math.max(1, Math.floor(+r || 0));
+
 // A completed set needs a non-negative weight: 0 is valid for bodyweight,
 // but a negative value must be corrected rather than silently clamped on save.
 function firstNegativeWeightSet(draft) {
@@ -146,7 +151,7 @@ function normLogEx(e, diag) {
             const w = +s.w, r = +s.r;
             if (!Number.isFinite(w) || !Number.isFinite(r) || r <= 0) { if (diag) diag.droppedSets++; return; }
             if (w < 0 && diag) diag.clamped++;
-            sets.push({ w: Math.max(0, w), r: Math.floor(r) });
+            sets.push({ w: Math.max(0, w), r: normReps(r) });
         });
     }
     if (!sets.length) { if (diag) diag.droppedExercises++; return null; }
@@ -697,7 +702,7 @@ document.addEventListener('click', async ev => {
             if (input && typeof input.select === 'function') input.select();
             return;
         }
-        const ex = D.ex.filter(e => e.on && String(e.n).trim()).map(e => ({ n: e.n, m: e.m, xid: e.xid || '', sets: e.sets.filter(isCompleted).map(s => ({ w: Math.max(0, +s.w || 0), r: Math.max(1, Math.floor(+s.r) || 1) })) })).filter(e => e.sets.length);
+        const ex = D.ex.filter(e => e.on && String(e.n).trim()).map(e => ({ n: e.n, m: e.m, xid: e.xid || '', sets: e.sets.filter(isCompleted).map(s => ({ w: Math.max(0, +s.w || 0), r: normReps(+s.r) })) })).filter(e => e.sets.length);
         if (!ex.length) { alert('Mark at least one set as completed and enter its repetitions.'); return }
         const date = D.date;
         if (!isDate(date) || date > today()) { alert('Please choose a valid date that is not in the future.'); return }
