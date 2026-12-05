@@ -273,8 +273,13 @@ function remapDraftXids(d) {
 function validateBackup(o) {
     if (!o || typeof o !== 'object' || Array.isArray(o)) return { ok: false, error: 'backup must be a JSON object.' };
     if (!o.plan || typeof o.plan !== 'object' || Array.isArray(o.plan)) return { ok: false, error: 'missing or invalid "plan".' };
+    const planKeys = Object.keys(o.plan);
+    if (!planKeys.length) return { ok: false, error: 'a plan has no valid days.' };
+    for (const k of planKeys) {
+        if (!/^[0-6]$/.test(k) && !FULL.includes(k)) return { ok: false, error: 'a plan has an invalid day key.' };
+    }
     for (const p of Object.values(o.plan)) {
-        if (!p || typeof p !== 'object') return { ok: false, error: 'a plan entry is invalid.' };
+        if (!p || typeof p !== 'object' || Array.isArray(p)) return { ok: false, error: 'a plan entry is invalid.' };
         if (p.name != null && typeof p.name !== 'string') return { ok: false, error: 'a plan name is invalid.' };
         if (p.ex != null && !Array.isArray(p.ex)) return { ok: false, error: 'a plan exercise list is invalid.' };
         for (const e of (p.ex || [])) { if (!e || typeof e !== 'object' || typeof (e.n ?? e.name) !== 'string') return { ok: false, error: 'a plan exercise is invalid.' } }
