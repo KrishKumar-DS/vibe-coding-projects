@@ -235,6 +235,48 @@ section('Bugs 2 & 3 — backup validation + normalization on restore');
 }
 
 // =====================================================================
+section('Bug #44 — restore rejects plans that would blank the routine');
+{
+  const c = app({ seed: { gym_data: DEFAULTS } });
+  const cases = [
+    { plan: { 0: [] }, logs: [], why: 'array plan entry' },
+    { plan: {}, logs: [], why: 'empty plan' },
+    { plan: { 7: { name: 'X', ex: [] } }, logs: [], why: 'out-of-range day key' },
+  ];
+  for (const t of cases) {
+    const v = c.api.validateBackup(t);
+    ok('validateBackup rejects ' + t.why, v.ok === false, v);
+  }
+  eq('array plan entry is a plan error', c.api.validateBackup(cases[0]).error, 'a plan entry is invalid.');
+  eq('empty plan is a plan error', c.api.validateBackup(cases[1]).error, 'a plan has no valid days.');
+  eq('out-of-range key is a plan error', c.api.validateBackup(cases[2]).error, 'a plan has an invalid day key.');
+}
+{
+  const bad = [
+    JSON.stringify({ plan: { 0: [] }, logs: [] }),
+    JSON.stringify({ plan: {}, logs: [] }),
+    JSON.stringify({ plan: { 7: { name: 'X', ex: [] } }, logs: [] }),
+  ];
+  for (const payload of bad) {
+    const c = app({ seed: { gym_data: DEFAULTS } });
+    const before = JSON.stringify(c.api.getS());
+    c.ctl.prompt = payload;
+    c.fireClick({ a: 'rs' });
+    ok('restore rejects bad plan without success: ' + payload.slice(0, 40), !c.alerts.some(a => a.includes('Backup restored')));
+    ok('restore reports an invalid backup: ' + payload.slice(0, 40), c.alerts.some(a => a.startsWith('Invalid backup')));
+    eq('restore leaves the existing routine unchanged: ' + payload.slice(0, 40), JSON.stringify(c.api.getS()), before);
+  }
+}
+{
+  // A plan with valid full day names is still accepted.
+  const c = app({ seed: { gym_data: DEFAULTS } });
+  c.ctl.prompt = JSON.stringify({ plan: { Monday: { name: 'Named Day', ex: [] } }, logs: [] });
+  c.fireClick({ a: 'rs' });
+  ok('full day-name keys are accepted', c.alerts.some(a => a.includes('Backup restored')));
+  eq('full day-name key maps to day 0', c.api.getS().plan[0].name, 'Named Day');
+}
+
+// =====================================================================
 section('Bugs.md 10 — restore warns before discarding an unsaved draft');
 const cleanBackup = () => JSON.stringify({
   plan: { 0: { name: 'Restored Plan', ex: [] } },
