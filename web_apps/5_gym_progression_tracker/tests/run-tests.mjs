@@ -1787,6 +1787,56 @@ const finishSet = (weight, reps, done = true) => {
 }
 
 // =====================================================================
+section('Bug #43 — fractional reps from a backup round up instead of vanishing');
+{
+  const c = app({});
+  const normalized = c.api.normLogEx({ n: 'Bench', m: 'Chest', sets: [{ w: 60, r: 0.5 }] }, { droppedSets: 0, droppedExercises: 0, clamped: 0 });
+  eq('fractional reps round up to 1', normalized.sets[0].r, 1);
+  eq('weight is preserved', normalized.sets[0].w, 60);
+}
+{
+  // Restoring a backup with fractional reps does not drop the set or workout.
+  const c = app({
+    seed: {
+      gym_data: JSON.stringify({
+        plan: { 0: { name: 'Push', ex: [] } },
+        logs: [{ id: 'L1', date: '2026-10-12', ex: [{ n: 'Bench', m: 'Chest', sets: [{ w: 60, r: 0.5 }] }] }]
+      })
+    }
+  });
+  const logs = c.api.getS().logs;
+  eq('workout survives restore', logs.length, 1);
+  eq('fractional reps become 1, not 0', logs[0].ex[0].sets[0].r, 1);
+  eq('weight is preserved', logs[0].ex[0].sets[0].w, 60);
+  ok('no set stored with r <= 0', logs[0].ex[0].sets.every(s => s.r > 0));
+}
+{
+  // After restore + reload, the workout is still present (isCompleted keeps r > 0).
+  const c = app({
+    seed: {
+      gym_data: JSON.stringify({
+        plan: { 0: { name: 'Push', ex: [] } },
+        logs: [{ id: 'L1', date: '2026-10-12', ex: [{ n: 'Bench', m: 'Chest', sets: [{ w: 60, r: 0.5 }] }] }]
+      })
+    }
+  });
+  c.fireClick({ a: 'tab', t: 'history' });
+  c.fireClick({ a: 'edit', id: 'L1' });
+  c.fireClick({ a: 'fin' });
+  eq('workout survives reload and re-save', c.api.getS().logs.length, 1);
+  eq('reps remain 1 after re-save', c.api.getS().logs[0].ex[0].sets[0].r, 1);
+}
+{
+  // Finish with fractional reps typed in the UI also rounds up to 1.
+  const c = app({});
+  c.fireInput({ dataset: { f: 'w', i: '0', j: '0' }, value: '60' });
+  c.fireInput({ dataset: { f: 'r', i: '0', j: '0' }, value: '0.5' });
+  c.fireInput({ dataset: { f: 'd', i: '0', j: '0' }, checked: true });
+  c.fireClick({ a: 'fin' });
+  eq('fractional reps from Finish become 1', c.api.getS().logs[0].ex[0].sets[0].r, 1);
+}
+
+// =====================================================================
 section('Bug 4 — duplicate workout and exercise IDs are repaired');
 
 const duplicateLogs = () => [
