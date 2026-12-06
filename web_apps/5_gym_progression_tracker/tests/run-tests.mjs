@@ -878,6 +878,38 @@ section('Bug 38 — bottom nav stays on one line at 320px');
 }
 
 // =====================================================================
+section('Bug 39 — date picker is not squeezed by the weekday label at 320px');
+{
+  const css = readFileSync(join(__dir, '..', 'css', 'style.css'), 'utf8');
+  const row = css.match(/\.date-row\s*\{([^}]*)\}/);
+  ok('date row may wrap', !!row && /flex-wrap\s*:\s*wrap\b/.test(row[1]));
+  const dt = css.match(/\.date-row #dt\s*\{([^}]*)\}/);
+  ok('date input keeps an intrinsic width', !!dt && /min-width\s*:\s*140px\b/.test(dt[1]));
+  // The Today view must actually opt into the rule.
+  const c = app({});
+  const html = c.dom.get('#v').innerHTML;
+  ok('today date row uses the date-row class', /class="row date-row"/.test(html));
+  ok('today renders the date input', html.includes('id="dt"'));
+}
+
+// =====================================================================
+section('Bug 40 — planned reps placeholder stays readable at 320px');
+{
+  const css = readFileSync(join(__dir, '..', 'css', 'style.css'), 'utf8');
+  // The #36 checkbox fix frees the space; the narrow rule then trims padding.
+  const cb = css.match(/\.row input\.ok\s*\{([^}]*)\}/);
+  ok('checkbox no longer consumes input width', !!cb && /flex\s*:\s*0 0 auto\b/.test(cb[1]));
+  const narrow = [...css.matchAll(/@media\s*\(max-width:\s*359px\)\s*\{([\s\S]*?)\n\}/g)].map(m => m[1]).join('\n');
+  ok('narrow viewports trim row input padding', /\.row input\s*\{[^}]*padding-left\s*:\s*6px/.test(narrow) && /padding-right\s*:\s*6px/.test(narrow));
+  // The rendered reps input still advertises the planned range, unchanged.
+  const c = app({});
+  const html = c.dom.get('#v').innerHTML;
+  const repsTag = html.match(/<input[^>]*data-f="r"[^>]*>/);
+  ok('reps input renders', !!repsTag);
+  ok('reps input keeps a range placeholder', !!repsTag && /placeholder="(?:\d+-\d+|reps)"/.test(repsTag[0]));
+}
+
+// =====================================================================
 section('Bugs.md 14 — History past-day control opens the chosen past date');
 const setPastDate = (c, v) => c.dom.set('#pd', makeEl({ id: 'pd', value: v }));
 {
