@@ -227,6 +227,27 @@ button {
   height: 22px
 }
 
+/* Bug 39 — the weekday name must not squeeze the date picker at 320px.
+   Let the row wrap so the label can drop below the input, and keep the
+   picker wide enough for the full date plus the calendar icon. */
+.date-row {
+  flex-wrap: wrap
+}
+
+.date-row #dt {
+  min-width: 140px
+}
+
+/* Bug 40 — reclaim horizontal padding at narrow widths so planned rep
+   ranges such as "10-15" stay readable once the #36 checkbox fix frees
+   space. Only the tightest viewports are affected. */
+@media (max-width: 359px) {
+  .row input {
+    padding-left: 6px;
+    padding-right: 6px
+  }
+}
+
 .pl {
   display: grid;
   grid-template-columns: 1fr 1fr;
