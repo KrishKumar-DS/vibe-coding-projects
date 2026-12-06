@@ -1,8 +1,8 @@
 # Gym Progression Tracker — Bugs and Immediate Fixes
 
-**Date:** 2026-10-27 (last updated 2026-11-24)
+**Date:** 2026-10-27 (last updated 2026-12-06)
 **Baseline:** `docs/PRD.md` updated to match the current implementation
-**Test status:** `node tests/run-tests.mjs` → **609 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, 5 open issues**; static + Node harness review (2026-11-24) → **10 further open issues** (#43–#52); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280
+**Test status:** `node tests/run-tests.mjs` → **643 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, 5 open issues**; static + Node harness review (2026-11-24) → **10 further open issues** (#43–#52); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39/#40 re-checked in Chrome for Testing 159 (2026-12-06) at 320/390
 **Scope of this document:** code quality, correctness, data integrity, UX, security, documentation, and test gaps
 
 > Open issues found in the 2026-11-19 Playwright UI pass are listed below, followed by the 2026-11-24 static/harness review (#43–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
@@ -14,8 +14,6 @@
 
 | # | Priority | Area | Issue |
 |---|----------|------|-------|
-| 39 | P3 | Responsive | Date field clips at 320px on long weekday names |
-| 40 | P3 | Responsive | Reps placeholder clips at 320px |
 | 41 | P3 | Copy | History says "1 workouts" |
 | 42 | P3 | Console | Missing favicon logs a 404 on every load |
 | 43 | P2 | Data integrity | Fractional reps from a backup normalize to 0 and the workout vanishes on reload |
@@ -33,78 +31,17 @@
 
 Fix the data-integrity items first: **#43–#45** share the normalization/validation layer and can silently lose or corrupt saved workouts. Add harness regressions for each before touching the UI.
 
-Then fix **#39–#42** in one pass; they are small markup/copy/CSS changes. #36, #37, and #38 are already resolved. Re-check #40 at 320px: the #36 checkbox fix should free enough space for the reps placeholder, but keep it open until the browser pass confirms it. Add a regression test for #41, then rerun the Playwright pass at 1280/768/390/320. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
+Then fix **#41–#42** in one pass; they are small markup/copy changes. #36–#40 are already resolved. Add a regression test for #41, then rerun the Playwright pass at 1280/768/390/320. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
 
-Resolved work is listed below. Items **18, 20–24, and 26–38** are complete.
+Resolved work is listed below. Items **18, 20–24, and 26–40** are complete.
 
 ---
 
 # Open Items
 
-Items in this section were found by manually exercising the app through Playwright on **2026-11-19** (Chrome for Testing 140, Playwright 1.66, viewports 1280×900, 768×1024, 390×844, and 320×568). The four remaining items are reproducible in the current checkout.
+Items in this section were found by manually exercising the app through Playwright on **2026-11-19** (Chrome for Testing 140, Playwright 1.66, viewports 1280×900, 768×1024, 390×844, and 320×568). The two remaining items (#41 and #42) are reproducible in the current checkout.
 
-Items **#43–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. Each behavior below was reproduced in that harness. The automated suite still passes (609/609) because none of these cases are covered yet.
-
-## 39. Date field clips at 320px on long weekday names
-
-**Priority:** P3
-**Status:** Open
-**Where:** `js/app.js` — `today_v()` date row; `css/style.css` — `.row input`
-
-### Problem
-
-On the 320px viewport, the native date input is squeezed to about 126px by the adjacent `Thursday · 2026` label. The displayed value is cut off (`11/19/202` behind the calendar icon). The clipping depends on the weekday name: `Monday · 2026` fits, `Thursday · 2026` does not.
-
-### Reproduction
-
-1. Set the viewport to 320×568.
-2. Open **Today** on a Thursday (or another long weekday name).
-
-### Fix
-
-Give the date input enough intrinsic width and let the header row wrap instead of squeezing it, for example:
-
-```css
-.date-row { flex-wrap: wrap; }
-#dt { min-width: 140px; }
-```
-
-Then add the class to the date row in `today_v()`. Alternatively, render only the weekday (not the year) beside the picker at narrow widths.
-
-### Acceptance
-
-- [ ] The full date value is visible at 320px for every weekday.
-- [ ] The weekday/year label remains readable.
-- [ ] No horizontal overflow is introduced.
-
----
-
-## 40. Reps placeholder clips at 320px
-
-**Priority:** P3
-**Status:** Open
-**Where:** `js/app.js` — reps input placeholder; `css/style.css` — `.row input` / `.ok`
-
-### Problem
-
-At 320px, the planned reps hint is cut off (`12-15` renders as `12-1`, `10-15` as `10-1`). The root cause is the over-wide checkbox in #36 consuming space that should belong to the inputs.
-
-### Reproduction
-
-1. Set the viewport to 320×568.
-2. Open **Today** → **Mon**.
-3. Look at the reps placeholders on Lateral Raise or Triceps Pushdown.
-
-### Fix
-
-Fixing #36 raises the reps input from 68px to 82px at 320px and makes the placeholder readable (verified with an injected stylesheet). If further space is needed, shorten the narrow-width placeholder to `reps`.
-
-### Acceptance
-
-- [ ] Planned rep ranges are fully readable at 320px.
-- [ ] The fix does not require changing the stored range values.
-
----
+Items **#43–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. Each behavior below was reproduced in that harness. The automated suite still passes (643/643) because none of these cases are covered yet.
 
 ## 41. History says “1 workouts”
 
@@ -469,6 +406,89 @@ Reject exercises whose name is present but not a non-empty string (or coerce onl
 ---
 
 # Resolved Items
+
+## 40. Reps placeholder clipped at 320px
+
+**Priority:** P3
+**Status:** Resolved
+**Where:** `css/style.css` — `.row input` narrow-width rule
+
+### Problem
+
+At 320px, the planned reps hint was cut off (`12-15` rendered as `12-1`, `10-15` as `10-1`). The over-wide checkbox from #36 was stealing width from the inputs.
+
+### Reproduction
+
+1. Set the viewport to 320×568.
+2. Open **Today** → **Mon**.
+3. Look at the reps placeholders on Lateral Raise or Triceps Pushdown.
+
+### Fix
+
+With #36 pinning the checkbox to 22px, the reps input regained most of the space. A narrow-width rule then trims the row input's horizontal padding so the longest planned ranges fit without touching the values:
+
+```css
+@media (max-width: 359px) {
+  .row input {
+    padding-left: 6px;
+    padding-right: 6px
+  }
+}
+```
+
+Browser check (Chrome for Testing 159, 320px, device scale 2): the reps inputs measure 74px wide with a 60px content box; `12-15`/`10-15` measure 44px, so they render in full alongside the number spinner.
+
+Regression coverage: `tests/run-tests.mjs` section “Bug 40 — planned reps placeholder stays readable at 320px”.
+
+### Acceptance
+
+- [x] Planned rep ranges are fully readable at 320px.
+- [x] The fix does not require changing the stored range values.
+
+---
+
+## 39. Date field clips at 320px on long weekday names
+
+**Priority:** P3
+**Status:** Resolved
+**Where:** `js/app.js` — `today_v()` date row; `css/style.css` — `.date-row` / `#dt`
+
+### Problem
+
+On the 320px viewport, the native date input was squeezed by the adjacent `Thursday · 2026` label. The displayed value was cut off (`11/19/202` behind the calendar icon). The clipping depended on the weekday name: `Monday · 2026` fit, `Thursday · 2026` did not.
+
+### Reproduction
+
+1. Set the viewport to 320×568.
+2. Open **Today** on a Thursday (or another long weekday name).
+
+### Fix
+
+The Today date row opts into `.date-row`, which lets the row wrap, and the picker keeps an intrinsic minimum width:
+
+```css
+.date-row {
+  flex-wrap: wrap
+}
+
+.date-row #dt {
+  min-width: 140px
+}
+```
+
+`today_v()` now renders `<div class="row date-row">`. When the weekday label cannot share the line, it wraps below the picker, which expands to the full card width instead of clipping the date.
+
+Browser check (Chrome for Testing 159, 320px): with `Wednesday · 2026` forced, the date input is 270px wide, the full value is visible (`scrollWidth == clientWidth`), and the page has no horizontal overflow (`scrollWidth == 320`). At 390px the row stays on one line.
+
+Regression coverage: `tests/run-tests.mjs` section “Bug 39 — date picker is not squeezed by the weekday label at 320px”.
+
+### Acceptance
+
+- [x] The full date value is visible at 320px for every weekday.
+- [x] The weekday/year label remains readable.
+- [x] No horizontal overflow is introduced.
+
+---
 
 ## 38. Bottom navigation wraps to two lines at 320px
 
