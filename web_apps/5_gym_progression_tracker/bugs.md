@@ -1,11 +1,11 @@
 # Gym Progression Tracker — Bugs and Immediate Fixes
 
-**Date:** 2026-10-27 (last updated 2026-12-06)
+**Date:** 2026-10-27 (last updated 2026-12-09)
 **Baseline:** `docs/PRD.md` updated to match the current implementation
-**Test status:** `node tests/run-tests.mjs` → **643 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, 5 open issues**; static + Node harness review (2026-11-24) → **10 further open issues** (#43–#52); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39/#40 re-checked in Chrome for Testing 159 (2026-12-06) at 320/390
+**Test status:** `node tests/run-tests.mjs` → **650 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, all 5 items now resolved**; static + Node harness review (2026-11-24) → **10 further open issues** (#43–#52); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39–#42 re-checked in Chrome for Testing 159 (2026-12-06/09) at 320/390
 **Scope of this document:** code quality, correctness, data integrity, UX, security, documentation, and test gaps
 
-> Open issues found in the 2026-11-19 Playwright UI pass are listed below, followed by the 2026-11-24 static/harness review (#43–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
+> All items from the 2026-11-19 Playwright UI pass (#39–#42) are resolved. The open set is now the 2026-11-24 static/harness review (#43–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
 > Items keep their original numbers so existing references remain stable.
 
 ---
@@ -14,8 +14,6 @@
 
 | # | Priority | Area | Issue |
 |---|----------|------|-------|
-| 41 | P3 | Copy | History says "1 workouts" |
-| 42 | P3 | Console | Missing favicon logs a 404 on every load |
 | 43 | P2 | Data integrity | Fractional reps from a backup normalize to 0 and the workout vanishes on reload |
 | 44 | P2 | Restore validation | Array, empty, or out-of-range plan entries pass validation and blank the routine |
 | 45 | P2 | Input validation | Huge weights/reps are accepted, render Infinity, or save as null |
@@ -29,80 +27,17 @@
 
 ### Recommended next patch
 
-Fix the data-integrity items first: **#43–#45** share the normalization/validation layer and can silently lose or corrupt saved workouts. Add harness regressions for each before touching the UI.
+Fix the data-integrity items first: **#43–#45** share the normalization/validation layer and can silently lose or corrupt saved workouts. Add harness regressions for each before touching the UI. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
 
-Then fix **#41–#42** in one pass; they are small markup/copy changes. #36–#40 are already resolved. Add a regression test for #41, then rerun the Playwright pass at 1280/768/390/320. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
-
-Resolved work is listed below. Items **18, 20–24, and 26–40** are complete.
+Resolved work is listed below. Items **18, 20–24, and 26–42** are complete.
 
 ---
 
 # Open Items
 
-Items in this section were found by manually exercising the app through Playwright on **2026-11-19** (Chrome for Testing 140, Playwright 1.66, viewports 1280×900, 768×1024, 390×844, and 320×568). The two remaining items (#41 and #42) are reproducible in the current checkout.
+Items in this section were found by manually exercising the app through Playwright on **2026-11-19** (Chrome for Testing 140, Playwright 1.66, viewports 1280×900, 768×1024, 390×844, and 320×568). Every item from that pass (#39–#42) is now resolved.
 
-Items **#43–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. Each behavior below was reproduced in that harness. The automated suite still passes (643/643) because none of these cases are covered yet.
-
-## 41. History says “1 workouts”
-
-**Priority:** P3
-**Status:** Open
-**Where:** `js/app.js` — `hist_v()`
-
-### Problem
-
-The year heading always uses the plural noun: a single saved workout produces “2026 **1 workouts**”.
-
-### Reproduction
-
-1. Save exactly one workout.
-2. Open **History** and read the year heading.
-
-### Fix
-
-Pluralize the count:
-
-```js
-`${ls.length} ${ls.length === 1 ? 'workout' : 'workouts'}`
-```
-
-### Acceptance
-
-- [ ] One workout renders “1 workout”.
-- [ ] Zero/multiple counts keep the plural form.
-- [ ] A regression test covers both forms.
-
----
-
-## 42. Missing favicon logs a 404 on every load
-
-**Priority:** P3
-**Status:** Open
-**Where:** `index.html`
-
-### Problem
-
-The page declares no icon, so the browser requests `/favicon.ico` and the console/server records a 404 on every load. This pollutes the console and any network monitoring during debugging; no other runtime errors were observed.
-
-### Reproduction
-
-1. Load the app with DevTools open (or watch the static server log).
-2. Observe `GET /favicon.ico 404` and a console resource error.
-
-### Fix
-
-Add an inline empty icon (or a real asset) to the document head:
-
-```html
-<link rel="icon" href="data:,">
-```
-
-### Acceptance
-
-- [ ] Loading the app produces no favicon 404.
-- [ ] No other console errors are introduced.
-
----
+Items **#43–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. Each behavior below was reproduced in that harness. The automated suite still passes (650/650) because none of these cases are covered yet.
 
 ### Additional observations from the same Playwright pass
 
@@ -406,6 +341,78 @@ Reject exercises whose name is present but not a non-empty string (or coerce onl
 ---
 
 # Resolved Items
+
+## 42. Missing favicon logged a 404 on every load
+
+**Priority:** P3
+**Status:** Resolved
+**Where:** `index.html`
+
+### Problem
+
+The page declared no icon, so the browser requested `/favicon.ico` and the console/server recorded a 404 on every load. This polluted the console and any network monitoring during debugging; no other runtime errors were observed.
+
+### Reproduction
+
+1. Load the app with DevTools open (or watch the static server log).
+2. Observe `GET /favicon.ico 404` and a console resource error.
+
+### Fix
+
+Added an inline empty icon to the document head, so the browser has an icon and never falls back to requesting `/favicon.ico`:
+
+```html
+<link rel="icon" href="data:,">
+```
+
+The icon is a `data:` URI, so it needs no extra asset and works when the app is opened from a static server or `file://`.
+
+Browser check (Chrome for Testing 159): loading the app issued only `index.html`, `css/style.css`, `js/store.js`, and `js/app.js`; there were no `/favicon.ico` requests or responses, no 404s, no loading failures, and no console/exception entries.
+
+Regression coverage: `tests/run-tests.mjs` section “Bug 42 — the page declares an inline favicon”.
+
+### Acceptance
+
+- [x] Loading the app produces no favicon 404.
+- [x] No other console errors are introduced.
+
+---
+
+## 41. History said “1 workouts”
+
+**Priority:** P3
+**Status:** Resolved
+**Where:** `js/app.js` — `hist_v()`
+
+### Problem
+
+The year heading always used the plural noun: a single saved workout produced “2026 **1 workouts**”.
+
+### Reproduction
+
+1. Save exactly one workout.
+2. Open **History** and read the year heading.
+
+### Fix
+
+The count is pluralized from the actual group size:
+
+```js
+const n = ls.length;
+h += `<h3 …>${y} <span class="mu">${n} ${n === 1 ? 'workout' : 'workouts'}</span></h3>`;
+```
+
+One workout renders “1 workout”; zero and multiple counts keep “workouts”. The zero case only appears through the existing empty state (“No workouts saved yet.”), which was already plural.
+
+Regression coverage: `tests/run-tests.mjs` section “Bug 41 — History pluralizes the workout count” (one workout, multiple workouts, empty state).
+
+### Acceptance
+
+- [x] One workout renders “1 workout”.
+- [x] Zero/multiple counts keep the plural form.
+- [x] A regression test covers both forms.
+
+---
 
 ## 40. Reps placeholder clipped at 320px
 
