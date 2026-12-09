@@ -554,7 +554,8 @@ function hist_v() {
     if (!S.logs.length) return h + '<div class="mu" style="margin-top:12px">No workouts saved yet.</div>';
     [...new Set(S.logs.map(l => l.year))].sort((a, b) => b - a).forEach(y => {
         const ls = S.logs.filter(l => l.year === y).reverse();
-        h += `<h3 style="margin:14px 0 8px">${y} <span class="mu">${ls.length} workouts</span></h3>`;
+        const n = ls.length;
+        h += `<h3 style="margin:14px 0 8px">${y} <span class="mu">${n} ${n === 1 ? 'workout' : 'workouts'}</span></h3>`;
         ls.forEach(l => {
             const vol = l.ex.reduce((a, e) => a + e.sets.reduce((b, s) => b + s.w * s.r, 0), 0);
             h += `<details class="card"><summary><b>${fmt(l.date)}</b> · ${esc(l.name || 'Workout')} <span class="mu">${l.ex.length} ex · ${Math.round(vol)} kg vol</span></summary>
