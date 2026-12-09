@@ -910,6 +910,40 @@ section('Bug 40 — planned reps placeholder stays readable at 320px');
 }
 
 // =====================================================================
+section('Bug 41 — History pluralizes the workout count');
+{
+  const plan = JSON.parse(DEFAULTS).plan;
+  const one = makeLog('one', '2026-10-05', [{ n: 'Squat', m: 'Legs', sets: [{ w: 80, r: 5 }] }]);
+  const c1 = app({ seed: { gym_data: JSON.stringify({ plan, logs: [one] }) } });
+  c1.fireClick({ a: 'tab', t: 'history' });
+  const html1 = c1.dom.get('#v').innerHTML;
+  ok('one workout uses the singular noun', html1.includes('<span class="mu">1 workout</span>'), html1);
+  ok('one workout does not render "1 workouts"', !html1.includes('1 workouts'), html1);
+
+  const two = makeLog('two', '2026-10-06', [{ n: 'Bench Press', m: 'Chest', sets: [{ w: 60, r: 8 }] }]);
+  const c2 = app({ seed: { gym_data: JSON.stringify({ plan, logs: [one, two] }) } });
+  c2.fireClick({ a: 'tab', t: 'history' });
+  const html2 = c2.dom.get('#v').innerHTML;
+  ok('multiple workouts keep the plural noun', html2.includes('<span class="mu">2 workouts</span>'), html2);
+}
+{
+  const c = app({});
+  c.fireClick({ a: 'tab', t: 'history' });
+  ok('empty history keeps the plural empty state', c.dom.get('#v').innerHTML.includes('No workouts saved yet.'));
+}
+
+// =====================================================================
+section('Bug 42 — the page declares an inline favicon');
+{
+  const html = readIndex();
+  const head = html.slice(0, html.indexOf('</head>'));
+  const icon = head.match(/<link[^>]*rel="icon"[^>]*>/);
+  ok('index.html declares a favicon', !!icon);
+  ok('the favicon is inline so the browser makes no request', !!icon && /href="data:/.test(icon[0]));
+  ok('the favicon link lives in the head', html.indexOf('rel="icon"') < html.indexOf('</head>'));
+}
+
+// =====================================================================
 section('Bugs.md 14 — History past-day control opens the chosen past date');
 const setPastDate = (c, v) => c.dom.set('#pd', makeEl({ id: 'pd', value: v }));
 {
