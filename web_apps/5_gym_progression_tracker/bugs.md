@@ -1,11 +1,11 @@
 # Gym Progression Tracker — Bugs and Immediate Fixes
 
-**Date:** 2026-10-27 (last updated 2026-12-09)
+**Date:** 2026-10-27 (last updated 2026-12-10)
 **Baseline:** `docs/PRD.md` updated to match the current implementation
-**Test status:** `node tests/run-tests.mjs` → **650 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, all 5 items now resolved**; static + Node harness review (2026-11-24) → **10 further open issues** (#43–#52); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39–#42 re-checked in Chrome for Testing 159 (2026-12-06/09) at 320/390
+**Test status:** `node tests/run-tests.mjs` → **650 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, all 5 items now resolved**; static + Node harness review (2026-11-24) → **10 further issues** (#43–#52; #43 resolved 2026-12-10); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39–#42 re-checked in Chrome for Testing 159 (2026-12-06/09) at 320/390
 **Scope of this document:** code quality, correctness, data integrity, UX, security, documentation, and test gaps
 
-> All items from the 2026-11-19 Playwright UI pass (#39–#42) are resolved. The open set is now the 2026-11-24 static/harness review (#43–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
+> All items from the 2026-11-19 Playwright UI pass (#39–#42) are resolved, and #43 is resolved. The open set is now the 2026-11-24 static/harness review (#44–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
 > Items keep their original numbers so existing references remain stable.
 
 ---
@@ -14,7 +14,6 @@
 
 | # | Priority | Area | Issue |
 |---|----------|------|-------|
-| 43 | P2 | Data integrity | Fractional reps from a backup normalize to 0 and the workout vanishes on reload |
 | 44 | P2 | Restore validation | Array, empty, or out-of-range plan entries pass validation and blank the routine |
 | 45 | P2 | Input validation | Huge weights/reps are accepted, render Infinity, or save as null |
 | 46 | P3 | Recovery copy | Negative-weight repair is reported as "oversized target(s)" |
@@ -27,9 +26,9 @@
 
 ### Recommended next patch
 
-Fix the data-integrity items first: **#43–#45** share the normalization/validation layer and can silently lose or corrupt saved workouts. Add harness regressions for each before touching the UI. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
+Fix the data-integrity items first: **#44–#45** share the normalization/validation layer and can silently lose or corrupt saved workouts. Add harness regressions for each before touching the UI. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
 
-Resolved work is listed below. Items **18, 20–24, and 26–42** are complete.
+Resolved work is listed below. Items **18, 20–24, and 26–43** are complete.
 
 ---
 
@@ -37,7 +36,7 @@ Resolved work is listed below. Items **18, 20–24, and 26–42** are complete.
 
 Items in this section were found by manually exercising the app through Playwright on **2026-11-19** (Chrome for Testing 140, Playwright 1.66, viewports 1280×900, 768×1024, 390×844, and 320×568). Every item from that pass (#39–#42) is now resolved.
 
-Items **#43–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. Each behavior below was reproduced in that harness. The automated suite still passes (650/650) because none of these cases are covered yet.
+Items **#44–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. Each behavior below was reproduced in that harness. The automated suite still passes (650/650) because none of these cases are covered yet.
 
 ### Additional observations from the same Playwright pass
 
@@ -46,38 +45,6 @@ These are already covered by **Related Known Limitations** below; they were re-c
 - **Accessible names:** set checkboxes have no name; weight/reps inputs rely on placeholders; `✕`/`🗑` buttons expose only their glyphs. The accessibility tree shows bare `checkbox` and `spinbutton "kg"` entries, which do not identify the exercise or set.
 - **Contrast:** accent orange (`#e8590c`) measures **3.28:1** on the light page background and **3.58:1** on white, below WCAG AA for the 15px text used by the ghost/primary buttons. `#c2410c` would reach about **4.75:1** on the page background and **5.18:1** on white.
 - **Native constraints are not surfaced:** number inputs declare `min`/`max`, but because the app has no form submission or `checkValidity()` call, the browser's validation UI never appears. The Finish handler now performs its own non-negative weight check (#35); native constraint bubbles remain unused, so range inputs still silently normalize.
-
----
-
-## 43. Fractional reps from a backup normalize to 0 and vanish on reload
-
-**Priority:** P2
-**Status:** Open
-**Where:** `js/app.js` — `normLogEx()`, `isCompleted()`, Finish handler (`a === 'fin'`)
-
-### Problem
-
-`validateImport()` accepts any finite `r > 0`, including a fractional value such as `0.5`. Restore then runs `normLogEx()`, which checks `r <= 0` on the raw value but stores `r: Math.floor(r)`. A `0.5` therefore becomes `0`. The app's own `isCompleted()` requires `r > 0`, so the next boot drops that set; if it was the exercise's only set, the exercise and workout are dropped too.
-
-The Finish path handles the same input differently (`Math.max(1, Math.floor(+s.r) || 1)`), so a value typed in the UI becomes `1` while a restored value becomes `0`.
-
-### Reproduction
-
-1. Restore `{"plan":{"0":{"name":"Push","ex":[]}},"logs":[{"id":"L1","date":"2026-10-12","ex":[{"n":"Bench","m":"Chest","sets":[{"w":60,"r":0.5}]}]}]}`.
-2. Observe `Backup restored.` and the stored set `{"w":60,"r":0}`.
-3. Reload.
-
-Result: the workout disappears and a recovery alert reports the dropped workout/exercise/set entries.
-
-### Fix
-
-Normalize reps with the same rule used by Finish (`Math.max(1, Math.floor(r))`), or reject fractional reps in `validateImport()` so restore stays strict. Prefer one shared helper so boot, restore, and Finish cannot diverge.
-
-### Acceptance
-
-- [ ] A restored set with `r: 0.5` either saves `r: 1` or is rejected with a clear error.
-- [ ] No set is stored with `r <= 0`.
-- [ ] A harness test covers restore plus reload with fractional reps.
 
 ---
 
@@ -341,6 +308,36 @@ Reject exercises whose name is present but not a non-empty string (or coerce onl
 ---
 
 # Resolved Items
+
+## 43. Fractional reps from a backup normalized to 0 and the workout vanished on reload
+
+**Priority:** P2
+**Status:** Resolved
+**Where:** `js/app.js` — `normReps()`, `normLogEx()`, Finish handler (`a === 'fin'`)
+
+### Problem
+
+`validateImport()` accepted any finite `r > 0`, including a fractional value such as `0.5`. Restore then ran `normLogEx()`, which checked `r <= 0` on the raw value but stored `r: Math.floor(r)`. A `0.5` therefore became `0`. The app's own `isCompleted()` requires `r > 0`, so the next boot dropped that set; if it was the exercise's only set, the exercise and workout were dropped too.
+
+The Finish path handled the same input differently (`Math.max(1, Math.floor(+s.r) || 1)`), so a value typed in the UI became `1` while a restored value became `0`.
+
+### Fix
+
+A shared `normReps()` helper now normalizes repetitions in both `normLogEx()` (boot/restore) and the Finish handler, so a fractional rep is rounded up to `1` instead of truncated to `0`:
+
+```js
+const normReps = r => Math.max(1, Math.floor(+r || 0));
+```
+
+### Acceptance
+
+- [x] A restored set with `r: 0.5` saves `r: 1` rather than being rejected or discarded.
+- [x] No set is stored with `r <= 0`.
+- [x] A harness test covers restore plus reload with fractional reps.
+
+Regression coverage: `tests/run-tests.mjs` section "Bug #43 — fractional reps from a backup round up instead of vanishing" (restore, re-save/reload, and Finish-from-UI cases).
+
+---
 
 ## 42. Missing favicon logged a 404 on every load
 
@@ -1616,6 +1613,7 @@ After applying the fixes, verify:
 - [x] Repeated reloads do not accumulate recovery copies, and corrupt drafts are reported.
 - [x] The saved theme is applied before the first visible paint.
 - [x] A completed set with a negative weight is rejected at Finish, while `0` and decimal weights still save.
+- [x] Fractional reps from a backup, reload, or Finish are stored as whole reps (`0.5` becomes `1`).
 
 ---
 
