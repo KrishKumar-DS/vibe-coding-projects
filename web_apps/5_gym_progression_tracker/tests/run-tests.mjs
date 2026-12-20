@@ -275,6 +275,14 @@ section('Bug #44 — restore rejects plans that would blank the routine');
   ok('full day-name keys are accepted', c.alerts.some(a => a.includes('Backup restored')));
   eq('full day-name key maps to day 0', c.api.getS().plan[0].name, 'Named Day');
 }
+{
+  // Defense-in-depth: normPlan records a diagnostic if a bad entry ever
+  // reaches it under fallbackPlan:false, instead of blanking it silently.
+  const c = app({ seed: { gym_data: DEFAULTS } });
+  const r = c.api.normalizeData({ plan: { 0: [] }, logs: [] }, { fallbackPlan: false });
+  eq('normPlan counts a discarded plan day', r.report.droppedPlanDays, 1);
+  eq('discarded plan day is blank', r.plan[0].name + ':' + r.plan[0].ex.length, ':0');
+}
 
 // =====================================================================
 section('Bugs.md 10 — restore warns before discarding an unsaved draft');
