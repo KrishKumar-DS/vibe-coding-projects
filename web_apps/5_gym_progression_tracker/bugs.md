@@ -1,11 +1,11 @@
 # Gym Progression Tracker — Bugs and Immediate Fixes
 
-**Date:** 2026-10-27 (last updated 2026-12-10)
+**Date:** 2026-10-27 (last updated 2026-12-20)
 **Baseline:** `docs/PRD.md` updated to match the current implementation
-**Test status:** `node tests/run-tests.mjs` → **650 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, all 5 items now resolved**; static + Node harness review (2026-11-24) → **10 further issues** (#43–#52; #43 resolved 2026-12-10); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39–#42 re-checked in Chrome for Testing 159 (2026-12-06/09) at 320/390
+**Test status:** `node tests/run-tests.mjs` → **652 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, all 5 items now resolved**; static + Node harness review (2026-11-24) → **10 further issues** (#43–#52; #43 resolved 2026-12-10, #44 resolved 2026-12-20); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39–#42 re-checked in Chrome for Testing 159 (2026-12-06/09) at 320/390
 **Scope of this document:** code quality, correctness, data integrity, UX, security, documentation, and test gaps
 
-> All items from the 2026-11-19 Playwright UI pass (#39–#42) are resolved, and #43 is resolved. The open set is now the 2026-11-24 static/harness review (#44–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
+> All items from the 2026-11-19 Playwright UI pass (#39–#42) are resolved, and #43–#44 are resolved. The open set is now the 2026-11-24 static/harness review (#45–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
 > Items keep their original numbers so existing references remain stable.
 
 ---
@@ -14,7 +14,6 @@
 
 | # | Priority | Area | Issue |
 |---|----------|------|-------|
-| 44 | P2 | Restore validation | Array, empty, or out-of-range plan entries pass validation and blank the routine |
 | 45 | P2 | Input validation | Huge weights/reps are accepted, render Infinity, or save as null |
 | 46 | P3 | Recovery copy | Negative-weight repair is reported as "oversized target(s)" |
 | 47 | P3 | Data integrity | Duplicate exercise entries double-count History volume |
@@ -26,9 +25,9 @@
 
 ### Recommended next patch
 
-Fix the data-integrity items first: **#44–#45** share the normalization/validation layer and can silently lose or corrupt saved workouts. Add harness regressions for each before touching the UI. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
+Fix the remaining data-integrity item first: **#45** can silently lose or corrupt saved workouts. Add harness regressions before touching the UI. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
 
-Resolved work is listed below. Items **18, 20–24, and 26–43** are complete.
+Resolved work is listed below. Items **18, 20–24, and 26–44** are complete.
 
 ---
 
@@ -36,7 +35,7 @@ Resolved work is listed below. Items **18, 20–24, and 26–43** are complete.
 
 Items in this section were found by manually exercising the app through Playwright on **2026-11-19** (Chrome for Testing 140, Playwright 1.66, viewports 1280×900, 768×1024, 390×844, and 320×568). Every item from that pass (#39–#42) is now resolved.
 
-Items **#44–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. Each behavior below was reproduced in that harness. The automated suite still passes (650/650) because none of these cases are covered yet.
+Items **#44–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. #44 is now resolved and covered by the automated suite; the open items are #45–#52.
 
 ### Additional observations from the same Playwright pass
 
@@ -45,38 +44,6 @@ These are already covered by **Related Known Limitations** below; they were re-c
 - **Accessible names:** set checkboxes have no name; weight/reps inputs rely on placeholders; `✕`/`🗑` buttons expose only their glyphs. The accessibility tree shows bare `checkbox` and `spinbutton "kg"` entries, which do not identify the exercise or set.
 - **Contrast:** accent orange (`#e8590c`) measures **3.28:1** on the light page background and **3.58:1** on white, below WCAG AA for the 15px text used by the ghost/primary buttons. `#c2410c` would reach about **4.75:1** on the page background and **5.18:1** on white.
 - **Native constraints are not surfaced:** number inputs declare `min`/`max`, but because the app has no form submission or `checkValidity()` call, the browser's validation UI never appears. The Finish handler now performs its own non-negative weight check (#35); native constraint bubbles remain unused, so range inputs still silently normalize.
-
----
-
-## 44. Restore accepts array, empty, or out-of-range plan entries
-
-**Priority:** P2
-**Status:** Open
-**Where:** `js/app.js` — `validateBackup()`, `normPlan()`, restore handler (`a === 'rs'`)
-
-### Problem
-
-`validateBackup()` checks `typeof p !== 'object'` for each plan entry but not `Array.isArray(p)`, so `[]` passes. `normPlan()` then treats arrays as invalid and, because restore calls `normalizeData(o, { fallbackPlan: false })`, falls back to an empty day.
-
-The validator also accepts a plan with no recognized day keys (`{}` or `{"7": ...}`), which restore turns into seven blank days. Each case reports `Backup restored.` even though the routine was silently blanked. This contradicts the comment that restore is strict and rejects bad backups.
-
-### Reproduction
-
-Restore each of these in turn:
-
-- `{"plan":{"0":[]},"logs":[]}` → day 0 becomes `{"name":"","ex":[]}`.
-- `{"plan":{},"logs":[]}` → all seven days blank.
-- `{"plan":{"7":{"name":"X","ex":[]}},"logs":[]}` → key ignored, all seven days blank.
-
-### Fix
-
-In `validateBackup()`, reject arrays for plan entries, require at least one valid day key, and reject keys outside `0–6`/full day names (or normalize them before validating). Return a specific error instead of accepting a plan that normalizes to nothing.
-
-### Acceptance
-
-- [ ] Array plan entries are rejected with a clear message.
-- [ ] Empty and out-of-range plans are rejected instead of blanking the routine.
-- [ ] A restore test asserts the existing routine is unchanged after rejection.
 
 ---
 
@@ -308,6 +275,41 @@ Reject exercises whose name is present but not a non-empty string (or coerce onl
 ---
 
 # Resolved Items
+
+## 44. Restore accepts array, empty, or out-of-range plan entries
+
+**Priority:** P2
+**Status:** Resolved
+**Where:** `js/app.js` — `validateBackup()`, `normPlan()`, restore handler (`a === 'rs'`)
+
+### Problem
+
+`validateBackup()` accepted a plan entry that was an array (`{"0": []}`), a plan with no recognized day keys (`{}`), and a plan whose only key was outside `0–6`/full day names (`{"7": ...}`). Restore then called `normalizeData(o, { fallbackPlan: false })`; `normPlan()` silently turned each bad entry into an empty day with no diagnostic, so the routine was blanked while the alert still said `Backup restored.`
+
+### Reproduction
+
+Restore each of these in turn:
+
+- `{"plan":{"0":[]},"logs":[]}` → day 0 became `{"name":"","ex":[]}`.
+- `{"plan":{},"logs":[]}` → all seven days blank.
+- `{"plan":{"7":{"name":"X","ex":[]}},"logs":[]}` → key ignored, all seven days blank.
+
+### Fix
+
+- `validateBackup()` rejects arrays for plan entries (`Array.isArray(p)`) with `a plan entry is invalid.`, requires at least one valid day key (`a plan has no valid days.`), and rejects keys outside `0–6`/full day names (`a plan has an invalid day key.`).
+- The restore handler validates before normalizing, so rejected backups leave the existing routine unchanged.
+- Defense-in-depth: `normPlan()`'s `fallbackPlan: false` branch now counts discarded plan entries in `diag.droppedPlanDays`, and the restore handler surfaces a warning if any reached normalization, so a bad entry can never be blanked silently.
+
+### Acceptance
+
+- [x] Array plan entries are rejected with a clear message.
+- [x] Empty and out-of-range plans are rejected instead of blanking the routine.
+- [x] A restore test asserts the existing routine is unchanged after rejection.
+- [x] `normPlan` records a diagnostic when it discards a plan entry under `fallbackPlan: false` (no silent blank).
+
+Regression coverage: `tests/run-tests.mjs` section "Bug #44 — restore rejects plans that would blank the routine".
+
+---
 
 ## 43. Fractional reps from a backup normalized to 0 and the workout vanished on reload
 
