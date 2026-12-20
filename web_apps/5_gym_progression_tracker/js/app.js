@@ -132,6 +132,7 @@ function normPlan(plan, diag, fallbackPlan) {
                 if (diag) diag.planFallback = true;
             } else {
                 p = {};
+                if (diag) diag.droppedPlanDays++;
             }
         } else {
             p = raw;
@@ -203,7 +204,7 @@ function reconcileLogXids(logs, remap) {
 }
 function normalizeData(o, opts) {
     const fallbackPlan = !opts || opts.fallbackPlan !== false;
-    const diag = { planFallback: false, droppedLogs: 0, droppedExercises: 0, droppedSets: 0, futureLogs: 0, duplicateDates: 0, clamped: 0 };
+    const diag = { planFallback: false, droppedPlanDays: 0, droppedLogs: 0, droppedExercises: 0, droppedSets: 0, futureLogs: 0, duplicateDates: 0, clamped: 0 };
     const plan = normPlan(o && o.plan, diag, fallbackPlan);
     if (o && o.logs != null && !Array.isArray(o.logs)) diag.droppedLogs++;
     const rawLogs = (o && Array.isArray(o.logs)) ? o.logs : [];
@@ -797,6 +798,7 @@ document.addEventListener('click', async ev => {
         backfillXids();
         if (!save()) { D = null; alert('Backup is valid, but it could not be saved to this browser\'s storage. It stays visible until you reload.'); return }
         D = null; if (!Store.saveDraft(null)) Store.notifyStorageFailure(); tab = 'history'; alert('Backup restored.')
+        if (normalized.report.droppedPlanDays) alert(normalized.report.droppedPlanDays + ' routine day(s) had invalid plan entries and were cleared.')
         if (normalized.report.clamped) alert(normalized.report.clamped + ' oversized target(s) were reduced to the supported maximum.')
     }
     else if (a === 'theme') {
