@@ -2613,6 +2613,52 @@ section('Bug #18 — backup payload and theme bootstrap');
 }
 
 // =====================================================================
+section('Bug #46 — negative-weight repairs are reported separately from capped targets');
+{
+  const log = makeLog('neg', '2026-10-12', [{ n: 'Bench Press', m: 'Chest', sets: [{ w: -5, r: 8 }] }]);
+  const c = app({ seed: { gym_data: JSON.stringify({ plan: validPlan(), logs: [log] }) } });
+  const msg = c.alerts.join(' ');
+  eq('stored negative weight is still reset to 0', c.api.getS().logs[0].ex[0].sets[0].w, 0);
+  ok('negative-weight boot repair names the weight reset', /1 negative weight\(s\) were reset to 0/i.test(msg), c.alerts);
+  ok('negative-weight boot repair does not claim a target was capped', !/oversized target/i.test(msg), c.alerts);
+}
+{
+  const plan = validPlan();
+  plan[0] = { name: 'Heavy', ex: [{ id: 'h', n: 'Squat', m: 'Legs', smin: 100, smax: 100, rmin: 8, rmax: 10 }] };
+  const c = app({ seed: { gym_data: JSON.stringify({ plan, logs: [] }) } });
+  const msg = c.alerts.join(' ');
+  ok('oversized planned bounds keep the capped-target report', /2 oversized target\(s\) were capped/i.test(msg), c.alerts);
+  ok('oversized planned bounds do not mention negative weights', !/negative weight/i.test(msg), c.alerts);
+}
+{
+  const plan = validPlan();
+  plan[0] = { name: 'Heavy', ex: [{ id: 'h', n: 'Squat', m: 'Legs', smin: 100, smax: 100, rmin: 8, rmax: 10 }] };
+  const log = makeLog('neg-two', '2026-10-12', [{ n: 'Bench Press', m: 'Chest', sets: [{ w: -5, r: 8 }, { w: -10, r: 5 }] }]);
+  const c = app({ seed: { gym_data: JSON.stringify({ plan, logs: [log] }) } });
+  const msg = c.alerts.join(' ');
+  ok('combined boot report counts negative weights separately', /2 negative weight\(s\) were reset to 0/i.test(msg), c.alerts);
+  ok('combined boot report keeps the capped-target count', /2 oversized target\(s\) were capped/i.test(msg), c.alerts);
+  eq('combined boot repair resets both negative weights', c.api.getS().logs[0].ex[0].sets.map(s => s.w), [0, 0]);
+}
+{
+  const c = app({});
+  const diag = { droppedSets: 0, droppedExercises: 0, clamped: 0 };
+  const out = c.api.normLogEx({ n: 'Bench Press', m: 'Chest', sets: [{ w: -5, r: 8 }] }, diag);
+  eq('negative-weight normalization increments its own diagnostic', diag.negativeWeights, 1);
+  eq('negative-weight normalization leaves the capped-target counter alone', diag.clamped, 0);
+  eq('negative-weight normalization still clamps the stored weight', out.sets[0].w, 0);
+}
+{
+  const c = app({ seed: { gym_data: DEFAULTS } });
+  const plan = validPlan();
+  plan[0].ex = [{ id: 'h', n: 'Squat', m: 'Legs', smin: 100, smax: 100, rmin: 8, rmax: 10 }];
+  restorePayload(c, { plan, logs: [] });
+  const msg = c.alerts.join(' ');
+  ok('restore keeps the oversized-target warning', /oversized target\(s\) were reduced to the supported maximum/i.test(msg), c.alerts);
+  ok('restore does not report capped targets as negative weights', !/negative weight/i.test(msg), c.alerts);
+}
+
+// =====================================================================
 console.log('\n' + '='.repeat(60));
 console.log(`${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);
