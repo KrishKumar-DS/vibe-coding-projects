@@ -1,11 +1,11 @@
 # Gym Progression Tracker — Bugs and Immediate Fixes
 
-**Date:** 2026-10-27 (last updated 2026-12-20)
+**Date:** 2026-10-27 (last updated 2026-12-26)
 **Baseline:** `docs/PRD.md` updated to match the current implementation
-**Test status:** `node tests/run-tests.mjs` → **652 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, all 5 items now resolved**; static + Node harness review (2026-11-24) → **10 further issues** (#43–#52; #43 resolved 2026-12-10, #44 resolved 2026-12-20); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39–#42 re-checked in Chrome for Testing 159 (2026-12-06/09) at 320/390
+**Test status:** `node tests/run-tests.mjs` → **665 passed, 0 failed**; Playwright UI pass (2026-11-19) → **64/72 checks passed, all 5 items now resolved**; static + Node harness review (2026-11-24) → **10 further issues** (#43–#52; #43 resolved 2026-12-10, #44 resolved 2026-12-20, #46 resolved 2026-12-26); #38 re-checked in Chromium (2026-11-25) at 320/360/390/768/1280; #39–#42 re-checked in Chrome for Testing 159 (2026-12-06/09) at 320/390
 **Scope of this document:** code quality, correctness, data integrity, UX, security, documentation, and test gaps
 
-> All items from the 2026-11-19 Playwright UI pass (#39–#42) are resolved, and #43–#44 are resolved. The open set is now the 2026-11-24 static/harness review (#45–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
+> All items from the 2026-11-19 Playwright UI pass (#39–#42) are resolved, and #43–#44 and #46 are resolved. The open set is now the 2026-11-24 static/harness review (#45, #47–#52). Resolved items are archived under [Resolved Items](#resolved-items), together with their regression coverage.
 > Items keep their original numbers so existing references remain stable.
 
 ---
@@ -15,7 +15,6 @@
 | # | Priority | Area | Issue |
 |---|----------|------|-------|
 | 45 | P2 | Input validation | Huge weights/reps are accepted, render Infinity, or save as null |
-| 46 | P3 | Recovery copy | Negative-weight repair is reported as "oversized target(s)" |
 | 47 | P3 | Data integrity | Duplicate exercise entries double-count History volume |
 | 48 | P3 | Recovery copy | A non-array routine `ex` is emptied without a warning |
 | 49 | P3 | Copy | "the default routine was restored" fires for a single day |
@@ -25,9 +24,9 @@
 
 ### Recommended next patch
 
-Fix the remaining data-integrity item first: **#45** can silently lose or corrupt saved workouts. Add harness regressions before touching the UI. The remaining items (#46–#52) are small diagnostics/validation gaps that can follow in the same release.
+Fix the remaining data-integrity item first: **#45** can silently lose or corrupt saved workouts. Add harness regressions before touching the UI. The remaining items (#47–#52) are small diagnostics/validation gaps that can follow in the same release.
 
-Resolved work is listed below. Items **18, 20–24, and 26–44** are complete.
+Resolved work is listed below. Items **18, 20–24, 26–44, and 46** are complete.
 
 ---
 
@@ -35,7 +34,7 @@ Resolved work is listed below. Items **18, 20–24, and 26–44** are complete.
 
 Items in this section were found by manually exercising the app through Playwright on **2026-11-19** (Chrome for Testing 140, Playwright 1.66, viewports 1280×900, 768×1024, 390×844, and 320×568). Every item from that pass (#39–#42) is now resolved.
 
-Items **#44–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. #44 is now resolved and covered by the automated suite; the open items are #45–#52.
+Items **#44–#52** were added on **2026-11-24** by static review plus a Node `vm` harness (stubbed DOM/localStorage) against the current checkout. #44 and #46 are now resolved and covered by the automated suite; the open items are #45, #47–#52.
 
 ### Additional observations from the same Playwright pass
 
@@ -75,35 +74,6 @@ Define a realistic upper bound (for example 1000 kg and 1000 reps, matching the 
 - [ ] No stored set contains `null`, `Infinity`, or `NaN`.
 - [ ] History/Progress never render `Infinity` or exponent-notation weights for accepted data.
 - [ ] Tests cover the largest accepted value and one value above it.
-
----
-
-## 46. Negative-weight repair is reported as “oversized target(s)”
-
-**Priority:** P3
-**Status:** Open
-**Where:** `js/app.js` — `cappedBound()`, `normLogEx()`, `bootState()`
-
-### Problem
-
-`diag.clamped` is shared by two unrelated repairs: capping an oversized planned bound (`cappedBound()`) and clamping a negative saved weight (`normLogEx()`). `bootState()` always describes the count as “oversized target(s) were capped”, so a negative weight is reported with the wrong cause.
-
-### Reproduction
-
-1. Store `{"plan":{...},"logs":[{"date":"2026-10-12","ex":[{"n":"Bench","sets":[{"w":-5,"r":8}]}]}]}` in `localStorage.gym_data`.
-2. Reload.
-
-Result: alert `1 oversized target(s) were capped`; the stored set becomes `{"w":0,"r":8}`.
-
-### Fix
-
-Track negative-weight clamps separately (for example `diag.negativeWeights`) and report “N negative weight(s) were reset to 0” from `bootState()`. Keep the existing oversized-target message for planned bounds.
-
-### Acceptance
-
-- [ ] A negative stored weight produces a message that names the weight repair.
-- [ ] Oversized planned bounds still produce the “oversized target(s)” message.
-- [ ] A boot test asserts both messages.
 
 ---
 
@@ -275,6 +245,30 @@ Reject exercises whose name is present but not a non-empty string (or coerce onl
 ---
 
 # Resolved Items
+
+## 46. Negative-weight repair is reported as “oversized target(s)”
+
+**Priority:** P3
+**Status:** Resolved
+**Where:** `js/app.js` — `normLogEx()`, `normalizeData()`, `bootState()`
+
+### Problem
+
+`diag.clamped` was shared by oversized planned-bound caps and negative saved-weight resets, so `bootState()` reported negative-weight repairs as “oversized target(s) were capped”.
+
+### Fix
+
+`normLogEx()` now increments a dedicated `diag.negativeWeights` counter, initialized by `normalizeData()`. `diag.clamped` remains exclusively for oversized planned bounds. `bootState()` reports `N negative weight(s) were reset to 0` separately from `N oversized target(s) were capped`.
+
+### Acceptance
+
+- [x] A negative stored weight produces a message that names the weight repair.
+- [x] Oversized planned bounds still produce the “oversized target(s)” message.
+- [x] A boot test asserts both messages.
+
+Regression coverage: `tests/run-tests.mjs` section “Bug #46 — negative-weight repairs are reported separately from capped targets”.
+
+---
 
 ## 44. Restore accepts array, empty, or out-of-range plan entries
 
