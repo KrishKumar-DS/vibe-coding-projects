@@ -151,7 +151,7 @@ function normLogEx(e, diag) {
             if (!s || typeof s !== 'object') { if (diag) diag.droppedSets++; return; }
             const w = +s.w, r = +s.r;
             if (!Number.isFinite(w) || !Number.isFinite(r) || r <= 0) { if (diag) diag.droppedSets++; return; }
-            if (w < 0 && diag) diag.clamped++;
+            if (w < 0 && diag) diag.negativeWeights = (diag.negativeWeights || 0) + 1;
             sets.push({ w: Math.max(0, w), r: normReps(r) });
         });
     }
@@ -204,7 +204,7 @@ function reconcileLogXids(logs, remap) {
 }
 function normalizeData(o, opts) {
     const fallbackPlan = !opts || opts.fallbackPlan !== false;
-    const diag = { planFallback: false, droppedPlanDays: 0, droppedLogs: 0, droppedExercises: 0, droppedSets: 0, futureLogs: 0, duplicateDates: 0, clamped: 0 };
+    const diag = { planFallback: false, droppedPlanDays: 0, droppedLogs: 0, droppedExercises: 0, droppedSets: 0, futureLogs: 0, duplicateDates: 0, clamped: 0, negativeWeights: 0 };
     const plan = normPlan(o && o.plan, diag, fallbackPlan);
     if (o && o.logs != null && !Array.isArray(o.logs)) diag.droppedLogs++;
     const rawLogs = (o && Array.isArray(o.logs)) ? o.logs : [];
@@ -353,6 +353,7 @@ function bootState() {
     if (r.droppedLogs) repaired.push(r.droppedLogs + ' workout(s) were dropped');
     if (r.droppedExercises) repaired.push(r.droppedExercises + ' exercise entr(ies) were dropped');
     if (r.droppedSets) repaired.push(r.droppedSets + ' set entr(ies) were dropped');
+    if (r.negativeWeights) repaired.push(r.negativeWeights + ' negative weight(s) were reset to 0');
     if (r.clamped) repaired.push(r.clamped + ' oversized target(s) were capped');
     if (repaired.length) recoverCopy(rawStr, 'missing or malformed fields', 'Readable data was normalized: ' + repaired.join('; ') + '.');
     return { S: { plan: normalized.plan, logs: normalized.logs }, persist: true, generatedPlan: r.planFallback }
